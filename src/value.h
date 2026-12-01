@@ -239,7 +239,8 @@ public:
 
   smt::Expr dot(const Tensor &b,
                 std::optional<smt::Expr> &&initValue = std::nullopt) const;
-  smt::Expr sum(smt::Expr &&initVal) const;
+  // [Tp] adding the outTrees parameter to Tensor::sum function
+  smt::Expr sum(smt::Expr &&initVal, std::vector<smt::Expr> *outTrees = nullptr) const;
   // Equivalent to tosa.reduce_sum
   // If this is a <N1 x N2 x ...> tensor, return a new tensor whose size at
   // the axis dimension is 1 and the corresponding elements contain summations

@@ -550,14 +550,6 @@ static void encodeBlock(
 
 template<>
 void encodeOp(State &st, mlir::arith::AddFOp op, bool) {
-  auto flags = op.getFastmath();
-
-  bool hasReassoc = mlir::arith::bitEnumContainsAll(
-      flags, mlir::arith::FastMathFlags::reassoc);
-
-  llvm::errs() << "[DEBUG] arith.addf reassoc = "
-               << hasReassoc << "\n";
-
   mlir::Value arg0 = op.getOperand(0);
   mlir::Value arg1 = op.getOperand(1);
 
@@ -1184,7 +1176,7 @@ void encodeOp(State &st, mlir::tosa::ClampOp op, bool) {
     // In TOSA 0.23:
     // apply_clip := apply_min(apply_max(value, minval), maxval)
     // apply_max: (a >= b) ? a : b, NaN if either a or b is NaN (TOSA 0.23, Sec.1.9)
-    // apply_min: (a < b)  ? a : b, NaN if either a or b is NaN (TOSA 0.23, Sec.1.9) 
+    // apply_min: (a < b)  ? a : b, NaN if either a or b is NaN (TOSA 0.23, Sec.1.9)
 
     if (elemTy.isa<mlir::IntegerType>()) {
       Integer minval(op.getMinInt(), elemTy.getIntOrFloatBitWidth());
@@ -1212,7 +1204,7 @@ void encodeOp(State &st, mlir::tosa::ClampOp op, bool) {
   };
 
   auto output = input.elementwiseUnaryOp(elemTy, unaryFn);
-  
+
   st.wellDefined(op, input.isFullyInitialized(), "the input is initialized");
   st.regs.add(op, output);
 }
@@ -1270,7 +1262,7 @@ void encodeOp(State &st, mlir::tosa::BitwiseAndOp op, bool) {
 
   if(!getElemTy(op.getInput1()).isa<mlir::IntegerType>() ||
       !getElemTy(op.getInput2()).isa<mlir::IntegerType>())
-    throw UnsupportedException(op.getOperation(), "Unsupported element type"); 
+    throw UnsupportedException(op.getOperation(), "Unsupported element type");
 
   mlir::Value i1 = op.getInput1();
   mlir::Value i2 = op.getInput2();
@@ -1304,7 +1296,7 @@ void encodeOp(State &st, mlir::tosa::BitwiseOrOp op, bool) {
 
   if(!getElemTy(op.getInput1()).isa<mlir::IntegerType>() ||
       !getElemTy(op.getInput2()).isa<mlir::IntegerType>())
-    throw UnsupportedException(op.getOperation(), "Unsupported element type"); 
+    throw UnsupportedException(op.getOperation(), "Unsupported element type");
 
   mlir::Value i1 = op.getInput1();
   mlir::Value i2 = op.getInput2();
@@ -1332,7 +1324,7 @@ void encodeOp(State &st, mlir::tosa::BitwiseXorOp op, bool) {
       [](auto &&a, auto &&b) { return (Expr)a ^ (Expr)b; });
 }
 
-static Tensor getPaddedTensor2D(mlir::Type elemTy, 
+static Tensor getPaddedTensor2D(mlir::Type elemTy,
                                 Tensor input,
                                 mlir::ArrayRef<int64_t> padding) {
   if (!llvm::all_of(padding, [](int64_t a) {
@@ -2294,7 +2286,7 @@ void encodeOp(State &st, mlir::tensor::ExtractSliceOp op, bool) {
       // Ignore the zero size, and look into the next one.
       j++;
     }
-    
+
     // check if output tensor matches size or size is unknown
     dims.push_back(sizes[j]);
     j++;
@@ -2336,7 +2328,7 @@ void encodeOp(State &st, mlir::tensor::ExtractSliceOp op, bool) {
 
 template<>
 void encodeOp(State &st, mlir::tensor::InsertSliceOp op, bool) {
-  
+
   vector<Index> offsets, sizes, strides;
   auto src = st.regs.get<Tensor>(op.getOperand(0));
   auto tgt = st.regs.get<Tensor>(op.getOperand(1));
@@ -3253,7 +3245,8 @@ static void encodeReductionLoopBodyAndOutput(
     const mlir::ArrayRef<mlir::Attribute> &indexingMaps,
     const mlir::ShapedType &outputType,
     optional<Tensor> &t_res,
-    map<string, Expr> &welldefs) {
+    map<string, Expr> &welldefs,
+    vector<Expr> *outTrees) {
   // Deal with simple reduction loops.
   // TODO: support more kinds of reduction loops!
   string errmsg = "permutated output map or simple reduction form is"
@@ -3290,18 +3283,16 @@ static void encodeReductionLoopBodyAndOutput(
 
   auto sumvar = ops.back().getOperand(0).getDefiningOp()->getOperand(idx);
 
-  if (auto addOp = llvm::dyn_cast<mlir::arith::AddFOp>(
-        ops.back().getOperand(0).getDefiningOp())) {
+  //[Tp] Verify the reassoc flag flow between the functions
+  bool hasReassoc = false;
 
-    bool hasReassoc = mlir::arith::bitEnumContainsAll(
-        addOp.getFastmath(),
-        mlir::arith::FastMathFlags::reassoc);
+  if (auto addOp = llvm::dyn_cast<mlir::arith::AddFOp>(ops.back().getOperand(0).getDefiningOp())) {
 
-    llvm::errs() << "[DEBUG] linalg reduction reassoc = "
-                 << hasReassoc << "\n";
+    hasReassoc = mlir::arith::bitEnumContainsAll(addOp.getFastmath(), mlir::arith::FastMathFlags::reassoc);
+
   }
 
-  // TODO: deal with merging memories
+
   Expr opsWelldef = Expr::mkBool(true);
   encodeBlock(newst, block, /*print ops*/false, /*encode mem writes*/false,
       [instcount, &lastarg, &the_op](
@@ -3348,12 +3339,23 @@ static void encodeReductionLoopBodyAndOutput(
 
     // Define this as a splat tensor (num. elems is 1 anyway)
     // TODO(aqjune): Support memref cases (memref.isFullyInitialized)
+    //[Tp] Capture enumerate FP reduction trees.
     auto outTensor = newst.regs.get<Tensor>(the_op->getOperands().back());
     auto initElem = outTensor.get({Index(0)});
-    t_res = Tensor(t_v.getElemType(), t_v.sum(std::move(initElem)),
+
+    vector<Expr> fpTrees;
+
+    Expr sumExpr = t_v.sum(std::move(initElem), hasReassoc ? &fpTrees: nullptr);
+
+    t_res = Tensor(t_v.getElemType(), std::move(sumExpr),
           makeCube(Index(1), outputType.getRank()));
     addToBoolMap(welldefs, "output tensor is initialized",
         outTensor.isFullyInitialized());
+
+    // [Tp] Export captured trees to the caller.
+    if (outTrees != nullptr)
+      *outTrees = std::move(fpTrees);
+
   } else {
     // in:  (i, j) -> (i, j)
     // out: (i, j) -> (i)
@@ -3481,10 +3483,16 @@ void encodeOp(State &st, mlir::linalg::GenericOp op, bool encodeMemWriteOp) {
       if (outputType.isa<mlir::MemRefType>())
         throw UnsupportedException(op.getOperation(),
             "using memref as a reduction loop output is not yet supported");
-      
+
+      // [Tp] Capture FP reduction trees in the main state.
+      vector<Expr> fpTrees;
+
       encodeReductionLoopBodyAndOutput(newst, block,
-            indexingMaps, outputType, t_res, welldefs);
+            indexingMaps, outputType, t_res, welldefs, &fpTrees);
       tvec_res = {*t_res};
+
+      if (!fpTrees.empty())
+        st.fpReductionTrees = std::move(fpTrees);
     }
 
     for(unsigned i = 0; i < tvec_res->size(); i++) {
@@ -3672,7 +3680,7 @@ static void encodeBlock(
     ENCODE(st, op, mlir::linalg::MatmulOp, encodeMemWriteOps);
     ENCODE(st, op, mlir::linalg::PoolingNhwcMaxOp, encodeMemWriteOps);
     ENCODE(st, op, mlir::linalg::PoolingNhwcSumOp, encodeMemWriteOps);
-    
+
     ENCODE(st, op, mlir::shape::ShapeOfOp, encodeMemWriteOps);
     ENCODE(st, op, mlir::shape::ToExtentTensorOp, encodeMemWriteOps);
 

@@ -30,7 +30,7 @@ if(USE_Z3)
 endif()
 
 if(USE_cvc5)
-    find_package(cvc5 1.2.0)
+    find_package(cvc5 CONFIG)
     if(cvc5_FOUND)
         set(CVC5_LIBRARY cvc5::cvc5)
         get_property(CVC5_INCLUDE_DIRS TARGET ${CVC5_LIBRARY} PROPERTY INTERFACE_INCLUDE_DIRECTORIES)

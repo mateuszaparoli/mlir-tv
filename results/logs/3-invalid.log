@@ -1,0 +1,113 @@
+[TP] SMT Result = SAT
+=========== Function sum ===========
+
+<src>
+  %cst = arith.constant -0.000000e+00 : f32
+  %0 = tensor.empty() : tensor<f32>
+  %1 = linalg.fill ins(%cst : f32) outs(%0 : tensor<f32>) -> tensor<f32>
+  %2 = linalg.generic {indexing_maps = [affine_map<(d0) -> (d0)>, affine_map<(d0) -> ()>], iterator_types = ["reduction"]} ins(%arg0 : tensor<3xf32>) outs(%1 : tensor<f32>) {
+^bb0(%in: f32, %out: f32):
+  %3 = arith.addf %in, %out fastmath<reassoc> : f32
+  linalg.yield %3 : f32
+} -> tensor<f32>
+  func.return %2 : tensor<f32>
+
+<tgt>
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %c2 = arith.constant 2 : index
+  %cst = arith.constant -0.000000e+00 : f32
+  %cst_0 = arith.constant 1.000000e+00 : f32
+  %extracted = tensor.extract %arg0[%c0] : tensor<3xf32>
+  %extracted_1 = tensor.extract %arg0[%c1] : tensor<3xf32>
+  %extracted_2 = tensor.extract %arg0[%c2] : tensor<3xf32>
+  %0 = arith.addf %cst, %extracted : f32
+  %1 = arith.addf %extracted_1, %extracted_2 : f32
+  %2 = arith.addf %0, %1 : f32
+  %3 = arith.addf %2, %cst_0 : f32
+  %4 = tensor.empty() : tensor<f32>
+  %inserted = tensor.insert %3 into %4[] : tensor<f32>
+  func.return %inserted : tensor<f32>
+
+== Result: timeout ==
+
+--------------------------------------------------------------
+  Abstractions used for the validation:
+  - dot ops (fp): FULLY_ABS
+  - cast ops (fp): FULLY_ABS
+  - add/sum ops (fp): DEFAULT
+  - dot ops (int): FULLY_ABS
+--------------------------------------------------------------
+
+Validating the transformation with a refined abstraction...
+[TP] Feasible inputs = SAT
+[TP] Trees = 2
+[TP] Solver Time = 1654 ms
+== Result: Return value mismatch
+<Inputs>
+	arg0 (tensor<3xf32>): (dim: 3) (0) -> (fp #b0 #x87 #b00000100000011000000010), (1) -> (fp #b1 #x81 #b00111010111111110000010), (2) -> (_ +zero 8 24)
+  Input memory:
+
+<Source's instructions>
+	%cst = arith.constant -0.000000e+00 : f32
+		Value: (_ -zero 8 24)
+	%0 = tensor.empty() : tensor<f32>
+		Value: (dim: 1) (uninitialized)
+	%1 = linalg.fill ins(%cst : f32) outs(%0 : tensor<f32>) -> tensor<f32>
+		Value: (dim: 1) (0) -> (_ -zero 8 24)
+	%2 = linalg.generic {indexing_maps = [affine_map<(d0) -> (d0)>, affine_map<(d0) -> ()>], iterator_types = ["reduction"]} ins(%arg0 : tensor<3xf32>) outs(%1 : tensor<f32>) {
+^bb0(%in: f32, %out: f32):
+  %3 = arith.addf %in, %out fastmath<reassoc> : f32
+  linalg.yield %3 : f32
+} -> tensor<f32>
+		Value: (dim: 1) (0) -> (fp #b0 #x86 #b11111110010000000001000)
+	func.return %2 : tensor<f32>
+
+<Target's instructions>
+	%c0 = arith.constant 0 : index
+		Value: 0
+	%c1 = arith.constant 1 : index
+		Value: 1
+	%c2 = arith.constant 2 : index
+		Value: 2
+	%cst = arith.constant -0.000000e+00 : f32
+		Value: (_ -zero 8 24)
+	%cst_0 = arith.constant 1.000000e+00 : f32
+		Value: (fp #b0 #x7f #b00000000000000000000000)
+	%extracted = tensor.extract %arg0[%c0] : tensor<3xf32>
+		Value: (fp #b0 #x87 #b00000100000011000000010)
+	%extracted_1 = tensor.extract %arg0[%c1] : tensor<3xf32>
+		Value: (fp #b1 #x81 #b00111010111111110000010)
+	%extracted_2 = tensor.extract %arg0[%c2] : tensor<3xf32>
+		Value: (_ +zero 8 24)
+	%0 = arith.addf %cst, %extracted : f32
+		Value: (fp #b0 #x87 #b00000100000011000000010)
+	%1 = arith.addf %extracted_1, %extracted_2 : f32
+		Value: (fp #b1 #x81 #b00111010111111110000010)
+	%2 = arith.addf %0, %1 : f32
+		Value: (fp #b0 #x86 #b11111110010000000001000)
+	%3 = arith.addf %2, %cst_0 : f32
+		Value: (fp #b0 #x87 #b00000000001000000000100)
+	%4 = tensor.empty() : tensor<f32>
+		Value: (dim: 1) (uninitialized)
+	%inserted = tensor.insert %3 into %4[] : tensor<f32>
+		Value: (dim: 1) (0) -> (unknown)
+	func.return %inserted : tensor<f32>
+
+<Returned tensor>
+Dimensions (src): (1)
+Dimensions (tgt): (1)
+Index: (0)
+Element (src): (fp #b0 #x86 #b11111110010000000001000)
+Element (tgt): (fp #b0 #x87 #b00000000001000000000100)
+
+--------------------------------------------------------------
+  Abstractions used for the validation:
+  - dot ops (fp): FULLY_ABS
+  - cast ops (fp): FULLY_ABS
+  - add/sum ops (fp): UNROLL_TO_ADD
+  - dot ops (int): FULLY_ABS
+--------------------------------------------------------------
+
+solver's running time: 1493 msec.
+

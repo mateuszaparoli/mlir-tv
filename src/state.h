@@ -68,6 +68,8 @@ public:
   std::stack<LinalgGenericScope> linalgGenericScopes;
   // Return value tuples
   std::vector<ValueTy> retValues;
+  // [Tp] Trying Fp reduction association trees.
+  std::vector<smt::Expr> fpReductionTrees;
 
   bool hasQuantifier;
   bool hasConstArray;

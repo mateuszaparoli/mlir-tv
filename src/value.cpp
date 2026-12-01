@@ -846,9 +846,10 @@ Expr Tensor::dot(const Tensor &t2, optional<Expr> &&initValue) const {
     aop::intDot(arr, t2.arr, len, std::move(initValue));
 }
 
-Expr Tensor::sum(Expr &&initVal) const {
+// [Tp] adding the outTrees paramenter and passing it to the Float Flow
+Expr Tensor::sum(Expr &&initVal, vector<Expr> *outTrees) const {
   return elemType.isa<mlir::FloatType>() ?
-    aop::getFpEncoding(elemType).sum(arr, get1DSize(), nullopt, std::move(initVal)) :
+    aop::getFpEncoding(elemType).sum(arr, get1DSize(), nullopt, std::move(initVal), outTrees) :
     aop::intSum(arr, get1DSize(), std::move(initVal));
 }
 

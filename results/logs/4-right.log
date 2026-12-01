@@ -1,0 +1,107 @@
+[TP] SMT Result = UNSAT
+=========== Function sum ===========
+
+<src>
+  %cst = arith.constant 1.000000e+00 : f32
+  %0 = tensor.empty() : tensor<f32>
+  %1 = linalg.fill ins(%cst : f32) outs(%0 : tensor<f32>) -> tensor<f32>
+  %2 = linalg.generic {indexing_maps = [affine_map<(d0) -> (d0)>, affine_map<(d0) -> ()>], iterator_types = ["reduction"]} ins(%arg0 : tensor<3xf32>) outs(%1 : tensor<f32>) {
+^bb0(%in: f32, %out: f32):
+  %3 = arith.addf %in, %out fastmath<reassoc> : f32
+  linalg.yield %3 : f32
+} -> tensor<f32>
+  func.return %2 : tensor<f32>
+
+<tgt>
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %c2 = arith.constant 2 : index
+  %cst = arith.constant 1.000000e+00 : f32
+  %extracted = tensor.extract %arg0[%c0] : tensor<3xf32>
+  %extracted_0 = tensor.extract %arg0[%c1] : tensor<3xf32>
+  %extracted_1 = tensor.extract %arg0[%c2] : tensor<3xf32>
+  %0 = arith.addf %extracted_0, %extracted_1 : f32
+  %1 = arith.addf %extracted, %0 : f32
+  %2 = arith.addf %cst, %1 : f32
+  %3 = tensor.empty() : tensor<f32>
+  %inserted = tensor.insert %2 into %3[] : tensor<f32>
+  func.return %inserted : tensor<f32>
+
+== Result: timeout ==
+
+--------------------------------------------------------------
+  Abstractions used for the validation:
+  - dot ops (fp): FULLY_ABS
+  - cast ops (fp): FULLY_ABS
+  - add/sum ops (fp): DEFAULT
+  - dot ops (int): FULLY_ABS
+--------------------------------------------------------------
+
+Validating the transformation with a refined abstraction...
+[TP] Feasible inputs = SAT
+[TP] Trees = 5
+[TP] Solver Time = 0 ms
+== Result: Return value mismatch
+<Inputs>
+	arg0 (tensor<3xf32>): (dim: 3) (0) -> (fp #b1 #x6f #b00000001001000000000000), (1) -> (fp #b1 #x7e #b00000000000000000000001), (2) -> (fp #b0 #x7d #b11111111111111111111111)
+  Input memory:
+
+<Source's instructions>
+	%cst = arith.constant 1.000000e+00 : f32
+		Value: (fp #b0 #x7f #b00000000000000000000000)
+	%0 = tensor.empty() : tensor<f32>
+		Value: (dim: 1) (uninitialized)
+	%1 = linalg.fill ins(%cst : f32) outs(%0 : tensor<f32>) -> tensor<f32>
+		Value: (dim: 1) (0) -> (fp #b0 #x7f #b00000000000000000000000)
+	%2 = linalg.generic {indexing_maps = [affine_map<(d0) -> (d0)>, affine_map<(d0) -> ()>], iterator_types = ["reduction"]} ins(%arg0 : tensor<3xf32>) outs(%1 : tensor<f32>) {
+^bb0(%in: f32, %out: f32):
+  %3 = arith.addf %in, %out fastmath<reassoc> : f32
+  linalg.yield %3 : f32
+} -> tensor<f32>
+		Value: (dim: 1) (0) -> (fp #b0 #x7e #b11111111111111011111110)
+	func.return %2 : tensor<f32>
+
+<Target's instructions>
+	%c0 = arith.constant 0 : index
+		Value: 0
+	%c1 = arith.constant 1 : index
+		Value: 1
+	%c2 = arith.constant 2 : index
+		Value: 2
+	%cst = arith.constant 1.000000e+00 : f32
+		Value: (fp #b0 #x7f #b00000000000000000000000)
+	%extracted = tensor.extract %arg0[%c0] : tensor<3xf32>
+		Value: (fp #b1 #x6f #b00000001001000000000000)
+	%extracted_0 = tensor.extract %arg0[%c1] : tensor<3xf32>
+		Value: (fp #b1 #x7e #b00000000000000000000001)
+	%extracted_1 = tensor.extract %arg0[%c2] : tensor<3xf32>
+		Value: (fp #b0 #x7d #b11111111111111111111111)
+	%0 = arith.addf %extracted_0, %extracted_1 : f32
+		Value: (fp #b1 #x67 #b10000000000000000000000)
+	%1 = arith.addf %extracted, %0 : f32
+		Value: (fp #b1 #x6f #b00000010101000000000000)
+	%2 = arith.addf %cst, %1 : f32
+		Value: (fp #b0 #x7e #b11111111111111011111101)
+	%3 = tensor.empty() : tensor<f32>
+		Value: (dim: 1) (uninitialized)
+	%inserted = tensor.insert %2 into %3[] : tensor<f32>
+		Value: (dim: 1) (0) -> (unknown)
+	func.return %inserted : tensor<f32>
+
+<Returned tensor>
+Dimensions (src): (1)
+Dimensions (tgt): (1)
+Index: (0)
+Element (src): (fp #b0 #x7e #b11111111111111011111110)
+Element (tgt): (fp #b0 #x7e #b11111111111111011111101)
+
+--------------------------------------------------------------
+  Abstractions used for the validation:
+  - dot ops (fp): FULLY_ABS
+  - cast ops (fp): FULLY_ABS
+  - add/sum ops (fp): UNROLL_TO_ADD
+  - dot ops (int): FULLY_ABS
+--------------------------------------------------------------
+
+solver's running time: 2987 msec.
+

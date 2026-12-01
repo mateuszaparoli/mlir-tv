@@ -85,3 +85,36 @@ Within the initial scope:
 Condition C2 can be checked structurally. In future extensions, SMT-based reasoning may be used to verify the semantic equivalence of nontrivial corresponding subexpressions.
 
 C2 alone is not sufficient to validate R1.
+
+### C3 - Target Fast-Math Flag Compatibility
+
+Let op1 and op2 be the original addition operations, and op1' and op2' be the target addition operations.
+
+Let F(op) denote the set of fast-math flags attached to an operation.
+
+For the initial version of R1, only the `reassoc` flag is supported.
+
+The third precondition is:
+
+C3 = F(op1') subseteq (F(op1) intersect F(op2)) AND F(op2') subseteq (F(op1) intersect F(op2))
+
+Within the initial scope:
+
+- Both source operations must have exactly {reassoc}.
+- Each target operation may have {reassoc} or no flags.
+- Other fast-math flags are not supported by R1.
+- Unsupported flag combinations yield an inconclusive result rather than incorrectness veredict.
+
+IMPORTANT: This is a conservative restriction adopted by the prototype, not a complete formalization of LLVM fast-math flag propagation. The LLVM documentation states that rewritten instructions generally inherit the intersection of the original flags, but this behavior is not guaranteed for all fast-math flags.
+
+C3 alone is not sufficient to validate R1.
+
+### C4 - SMT-Based Semantic Verification (Preliminary)
+
+The initial validation strategy considers two approaches:
+
+1. Authorized Reassociation: A transformation may be accepted when applicable reassociation rule justifies the change
+
+2. SMT-Based Semantic Equivalence: When no supported reassociation rule applies, the verifier may attempt to prove strict semantic equivalence using SMT.
+
+The SMT solver searches for an input that violates the requiered equivalence between source and target.

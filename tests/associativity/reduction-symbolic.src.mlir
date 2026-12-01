@@ -1,3 +1,4 @@
+// Implements (-0.0 + a) + (b + c)
 func.func @sum(%input: tensor<3xf32>) -> tensor<f32>
 {
   %zero = arith.constant -0.0 : f32

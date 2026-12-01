@@ -1,0 +1,5 @@
+case,trees,smt_result,feasible_inputs,solver_time_ms,original_result,intermediate_timeout,exit_code,log
+3-right,2,UNSAT,SAT,33,Mismatch,yes,102,results/logs/3-right.log
+3-invalid,2,SAT,SAT,1654,Mismatch,yes,102,results/logs/3-invalid.log
+4-left,5,UNSAT,SAT,0,Correct,yes,0,results/logs/4-left.log
+4-right,5,UNSAT,SAT,0,Mismatch,yes,102,results/logs/4-right.log

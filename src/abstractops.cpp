@@ -5,6 +5,7 @@
 #include "utils.h"
 #include "value.h"
 #include <map>
+#include <optional>
 
 using namespace smt;
 using namespace std;
@@ -156,7 +157,7 @@ void setAbstraction(
 
   // Note that 0.0, 1.0, and fMAX may already have been added during analysis.
   // Above three numbers are necessary to prove several arithmetic properties,
-  // so manually insert them here.  
+  // so manually insert them here.
   floatConsts.emplace(0.0f);
   floatConsts.emplace(1.0f);
   floatConsts.emplace(llvm::APFloat::getLargest(llvm::APFloat::IEEEsingle()));
@@ -211,9 +212,9 @@ void setAbstraction(
         max(log2_ceil(consts_nonzero_limit), log2_ceil(doubleNonConstsCnt));
 
     if (bitwidth_for_nonzero_limits > floatBits + min_prec_bitwidth) {
-      // Extend limit bits 
+      // Extend limit bits
       // because many double constants require limit bit to be set.
-      min_limit_bitwidth = 
+      min_limit_bitwidth =
           bitwidth_for_nonzero_limits - floatBits - min_prec_bitwidth + 1;
     } else {
       // reserve at least one bit for limit bit
@@ -236,7 +237,7 @@ void setAbstraction(
   } else {
     // doubleBits must be at least as large as floatBits, to represent all
     // float constants in double.
-    const unsigned doubleBits = 
+    const unsigned doubleBits =
         max(log2_ceil(doubleNonConstsCnt + doubleConsts.size() + 2),
             (uint64_t)floatBits);
     doubleEnc.emplace(llvm::APFloat::IEEEdouble(),
@@ -252,7 +253,7 @@ void setEncodingOptions(bool use_multiset) {
 
 bool getFpAddAssociativity() { return isFpAddAssociative; }
 
-bool getFpCastIsPrecise() { 
+bool getFpCastIsPrecise() {
   return abstraction.fpCast == AbsLevelFpCast::PRECISE;
 }
 
@@ -496,7 +497,7 @@ void AbsFpEncoding::addConstants(const set<llvm::APFloat>& const_set) {
         auto inf_sv_value = (1 << sv_prec_bitwidth) -
                             (1 << value_bit_info.prec_bitwidth);
         auto limit_var = Expr::mkFreshVar(limit_bits, "fp_const_limit_bits_");
-        limit_bits = Expr::mkIte(sv_prec_bits.uge(inf_sv_value), 
+        limit_bits = Expr::mkIte(sv_prec_bits.uge(inf_sv_value),
           limit_var,
           mkNonzero(std::move(limit_var)));
         e_value = limit_bits.concat(sv_prec_bits);
@@ -514,7 +515,7 @@ void AbsFpEncoding::addConstants(const set<llvm::APFloat>& const_set) {
         auto prec_bits = mkNonzero(Expr::mkFreshVar(
             Sort::bvSort(value_bit_info.prec_bitwidth),
             "fp_const_prec_bits"));
-        sv_bits = Expr::mkVar(sv_bits, 
+        sv_bits = Expr::mkVar(sv_bits,
                               "fp_const_sval_" + to_string(value_id) + "_");
         e_value = limit_bits.concat(sv_bits).concat(prec_bits);
         // Increase the next precision bit.
@@ -526,7 +527,7 @@ void AbsFpEncoding::addConstants(const set<llvm::APFloat>& const_set) {
         // e.g. fp_const is 3.0 (it was 2.2 in the prev. iter)
         // Assign different smaller_value
         value_id += 1;
-        sv_bits = Expr::mkVar(sv_bits, 
+        sv_bits = Expr::mkVar(sv_bits,
                               "fp_const_sval_" + to_string(value_id) + "_");
         e_value = limit_bits.concat(sv_bits);
         // this encoding may not have prec bits
@@ -771,7 +772,7 @@ Expr AbsFpEncoding::add(const Expr &_f1, const Expr &_f2) {
       Expr::mkIte(isinf(f2, false) | isinf(f2, true), f2,
     // If both operands do not fall into any of the cases above,
     // use fp_add for abstract representation.
-    // 
+    //
     // The sign bit of fp_add should be overrided.
     // If signbit(f1) == 0 /\ signbit(f2) == 0, signbit(fpAdd(f1, f2)) = 0.
     // If signbit(f1) == 1 /\ signbit(f2) == 1, signbit(fpAdd(f1, f2)) = 1.
@@ -828,7 +829,7 @@ Expr AbsFpEncoding::mul(const Expr &_f1, const Expr &_f2) {
   // The sign bit(s) will be replaced in the next step,
   // so it is better to completely ignore the signs in this step.
   // (This is why there's so many | in the conditions...)
-  // 
+  //
   // 1.0 * x -> x, -1.0 * x -> -x
   auto fpmul_res = Expr::mkIte((f1 == fp_id) | (f1 == fp_minusone), f2,
   // x * 1.0 -> x, x * -1.0 -> -x
@@ -847,7 +848,7 @@ Expr AbsFpEncoding::mul(const Expr &_f1, const Expr &_f2) {
     Expr::mkIte(iszero(f1, false) | iszero(f1, true), fp_nan, fp_inf_pos),
   // +-0.0 * x -> ?0.0, x * +-0.0 -> ?0.0
   Expr::mkIte(iszero(f1, false) | iszero(f1, true) | iszero(f2, false) |
-              iszero(f2, true), 
+              iszero(f2, true),
     zero(),
     // If both operands do not fall into any of the cases above,
     // use fp_mul for abstract representation.
@@ -901,7 +902,7 @@ Expr AbsFpEncoding::div(const Expr &_f1, const Expr &_f2) {
   // The sign bit(s) will be replaced in the next step,
   // so it is better to completely ignore the signs in this step.
   // (This is why there's so many | in the conditions...)
-  // 
+  //
   // x / 1.0 -> x, x / -1.0 -> -x
   auto fpdiv_res = Expr::mkIte((f2 == fp_id) | (f2 == fp_minusone), f1,
   // NaN / x -> NaN
@@ -923,9 +924,9 @@ Expr AbsFpEncoding::div(const Expr &_f1, const Expr &_f2) {
   // However, LLVM chooses to simply continue the execution without notifying
   Expr::mkIte(iszero(f2, false) | iszero(f2, true),
     Expr::mkIte(iszero(f1, false) | iszero(f1, true), fp_nan, fp_inf_pos),
-  // +-0.0 / x -> ?0.0, 
+  // +-0.0 / x -> ?0.0,
   Expr::mkIte(iszero(f1, false) | iszero(f1, true), fp_zero_pos,
-  // x / x -> 1.0, x / -x -> -1.0 
+  // x / x -> 1.0, x / -x -> -1.0
   Expr::mkIte(f1_nosign == f2_nosign, fp_id,
   // If both operands do not fall into any of the cases above,
   // use fp_div for abstract representation.
@@ -994,9 +995,48 @@ Expr AbsFpEncoding::multisetSum(const Expr &a, const Expr &n) {
   return result;
 }
 
+// [Tp] enumerateAddTrees
+vector<Expr> AbsFpEncoding::enumerateAddTrees(const vector<Expr> &operands) {
+    // Initial prototype: only 3 or 4 operands
+    if (operands.size() < 3 || operands.size() > 4)
+        throw UnsupportedException("Tree enumeration supports only 3 or 4 operands.");
+
+    // Require concrete IEEE-754 floating-point encoding.
+    if (!useIEEE754Encoding || abstraction.fpAddSumEncoding == AbsFpAddSumEncoding::USE_SUM_ONLY)
+        throw UnsupportedException("Tree enumeration requires concrete FP additions.");
+
+    // Enumerate all binary parenthesizations in [i, j].
+    function<vector<Expr>(size_t, size_t)> enumerate = [&](size_t i, size_t j) -> vector<Expr> {
+        // Base case: a single operand.
+        if (i == j)
+            return {operands[i]};
+
+        vector<Expr> results;
+
+        // Try every possible split  position.
+        for (size_t k = i; k < j; ++k) {
+            auto leftTrees = enumerate(i, k);
+            auto rightTrees = enumerate(k + 1, j);
+
+            // Combine every left tree with every right tree.
+            for (const auto &left : leftTrees) {
+                for (const auto &right : rightTrees) {
+                    results.push_back(add(left, right));
+                }
+            }
+        }
+
+        return results;
+    };
+
+    return enumerate(0, operands.size() - 1);
+}
+
+// [Tp] Adding the outTrees parameter so then we can export the trees
 Expr AbsFpEncoding::sum(const Expr &a, const Expr &n,
     optional<vector<smt::Expr>> &&elems,
-    optional<smt::Expr> &&initValue) {
+    optional<smt::Expr> &&initValue,
+    std::vector<smt::Expr> *outTrees) {
   if (getFpAddAssociativity() && !n.isNumeral())
     throw UnsupportedException(
         "Only an array of constant length is supported.");
@@ -1036,6 +1076,18 @@ Expr AbsFpEncoding::sum(const Expr &a, const Expr &n,
       sumExpr = lambdaSum(arr, size);
     } else {
       verbose("fpSum") << "Sum of an array unrolled to fp_add.\n";
+      // [Tp] Temp test: enumerate three-operand FP additions.
+      if (length && (*length == 3 || *length == 4) && useIEEE754Encoding && outTrees != nullptr) {
+        vector<Expr> operands;
+
+        for (size_t i = 0; i < length; ++i)
+            operands.push_back(arr.select(Index(i)));
+
+        auto trees = enumerateAddTrees(operands);
+
+        *outTrees = std::move(trees);
+      }
+
       auto sum = arr.select(Index(0));
       for (auto i = 1; i < length; i++) {
         sum = add(sum, arr.select(Index(i)));
@@ -1044,7 +1096,7 @@ Expr AbsFpEncoding::sum(const Expr &a, const Expr &n,
       sumExpr = sum;
     }
   }
-  
+
   auto ret = Expr::mkIte(size == Index::zero(), zero(true),
       Expr::mkIte(size == Index::one(), arr.select(Index(0)), *sumExpr));
   return ret;
@@ -1160,7 +1212,7 @@ Expr AbsFpEncoding::extend(const smt::Expr &f, aop::AbsFpEncoding &tgt) {
   usedOps.fpCastRound = true;
 
   if (!getFpCastIsPrecise()) {
-    // Fully abstract encoding 
+    // Fully abstract encoding
     return getExtendFn(tgt).apply(f);
   }
 
@@ -1174,13 +1226,13 @@ Expr AbsFpEncoding::extend(const smt::Expr &f, aop::AbsFpEncoding &tgt) {
   auto sign_bit = getSignBit(f);
   auto limit_zero = Expr::mkBV(0, tgt.value_bit_info.limit_bitwidth);
   auto value_bits = getMagnitudeBits(f);
-  
+
   auto extended_float = sign_bit.concat(limit_zero).concat(value_bits);
   if (tgt.value_bit_info.prec_bitwidth > 0) {
     auto prec_zero = Expr::mkBV(0, tgt.value_bit_info.prec_bitwidth);
     extended_float = extended_float.concat(prec_zero);
   }
-      
+
   assert(extended_float.bitwidth() == tgt.sort().bitwidth());
   return Expr::mkIte(isnan(f), tgt.nan(),
       Expr::mkIte(f == infinity(), tgt.infinity(),
@@ -1367,7 +1419,7 @@ Expr AbsFpEncoding::getFpTruncatePrecondition(aop::AbsFpEncoding &tgt) {
     if (casting_info.zero_prec_bits) {
       auto tgt_fp = fp;
       tgt_fp.convert(tgt.semantics, llvm::APFloat::rmTowardZero, &loses_info);
-      bool isEpsilon = 
+      bool isEpsilon =
         (tgt_fp.bitcastToAPInt() - prev_tgt_fp.bitcastToAPInt()).isOne();
 
       if (isEpsilon) {
@@ -1375,7 +1427,7 @@ Expr AbsFpEncoding::getFpTruncatePrecondition(aop::AbsFpEncoding &tgt) {
         const auto sv_bitwidth = value_bit_info.truncated_bitwidth;
         const auto prev_var = Expr::mkVar(Sort::bvSort(sv_bitwidth),
                                 "fp_const_sval_" + to_string(value_id) + "_");
-        const auto var = Expr::mkVar(Sort::bvSort(sv_bitwidth), 
+        const auto var = Expr::mkVar(Sort::bvSort(sv_bitwidth),
                           "fp_const_sval_" + to_string(value_id + 1) + "_");
         precond &= var == (prev_var + 1);
 
@@ -1525,7 +1577,7 @@ Expr getFpConstantPrecondition() {
 
 Expr intSum(const Expr &a, const Expr &n,
     std::optional<smt::Expr> &&initValue) {
-  
+
   auto [arr, size] = initValue ?
       insertInitialValue(a, n, *initValue) : make_pair(a, n);
   auto i = Index::var("idx", VarType::BOUND);

@@ -349,6 +349,64 @@ static Results checkRefinement(
     for (unsigned i = 0; i < numret; ++i) {
       Solver s(logic);
 
+        // [Tp] Experimental bounded FP reduction membership check.
+        if (!st_src.fpReductionTrees.empty()) {
+
+          auto *srcTensor = std::get_if<Tensor>(&st_src.retValues[i]);
+          auto *tgtTensor = std::get_if<Tensor>(&st_tgt.retValues[i]);
+
+          if (srcTensor && tgtTensor && srcTensor->getElemType().isF32() && tgtTensor->getElemType().isF32() && smt::get1DSize(srcTensor->getDims()).asUInt() == 1 && smt::get1DSize(tgtTensor->getDims()).asUInt() == 1) {
+
+            Float tgtFloat(tgtTensor->get({}), tgtTensor->getElemType());
+            Expr tgtExpr = tgtFloat;
+
+            // Search for an input where the target differs for every tree.
+            Expr outside = Expr::mkBool(true);
+
+            for (const Expr &tree : st_src.fpReductionTrees)
+              outside &= !(tgtExpr == tree);
+
+            Expr query = (precond & st_src.isWellDefined() & st_tgt.isWellDefined() & outside).simplify();
+
+            // [TP] Check that the experimental query has feasible inputs.
+            Expr feasibleQuery = (
+              precond &
+              st_src.isWellDefined() &
+              st_tgt.isWellDefined()
+            ).simplify();
+
+            Solver feasibleSolver(logic);
+
+            auto feasible = solve(
+              feasibleSolver,
+              std::move(feasibleQuery),
+              vinput.dumpSMTPath,
+              fnname + ".tp.fp-feasible." + to_string(i)
+            );
+
+            llvm::outs() << "[TP] Feasible inputs = "
+                         << (feasible.first.hasSat() ? "SAT" :
+                         feasible.first.hasUnsat() ? "UNSAT" : "UNKNOWN")
+                          << "\n";
+
+            Solver enumSolver(logic);
+
+            auto res = solve(enumSolver, query, vinput.dumpSMTPath, fnname + ".tp.fp-result." + to_string(i));
+
+            llvm::outs() << "[TP] Trees = " << st_src.fpReductionTrees.size() << "\n";
+
+            if (res.first.hasUnsat()) {
+              llvm::errs() << "[TP] SMT Result = UNSAT\n";
+            } else if (res.first.hasSat()) {
+              llvm::errs() << "[TP] SMT Result = SAT\n";
+            } else{
+              llvm::errs() << "[TP] SMT Result = UNKNOWN\n";
+            }
+
+            llvm::outs() << "[TP] Solver Time = " << res.second << " ms\n";
+        }
+     }
+
       auto [refines, params] =
           ::refines(st_tgt.retValues[i], st_src.retValues[i]);
 
