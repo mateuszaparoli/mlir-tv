@@ -3283,7 +3283,7 @@ static void encodeReductionLoopBodyAndOutput(
 
   auto sumvar = ops.back().getOperand(0).getDefiningOp()->getOperand(idx);
 
-  //[Tp] Verify the reassoc flag flow between the functions
+  //[Tp] Checks whether the reduction's floating-point addition permits reassociation through the fast-mast flag
   bool hasReassoc = false;
 
   if (auto addOp = llvm::dyn_cast<mlir::arith::AddFOp>(ops.back().getOperand(0).getDefiningOp())) {
@@ -3484,7 +3484,7 @@ void encodeOp(State &st, mlir::linalg::GenericOp op, bool encodeMemWriteOp) {
         throw UnsupportedException(op.getOperation(),
             "using memref as a reduction loop output is not yet supported");
 
-      // [Tp] Capture FP reduction trees in the main state.
+      // [Tp] Capture FP reduction trees in the main state after the reduction encoding.
       vector<Expr> fpTrees;
 
       encodeReductionLoopBodyAndOutput(newst, block,

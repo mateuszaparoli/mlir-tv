@@ -232,13 +232,14 @@ public:
   smt::Expr abs(const smt::Expr &f);
   smt::Expr neg(const smt::Expr &f);
   smt::Expr add(const smt::Expr &f1, const smt::Expr &f2);
-  // [Tp] implementing enumeration
+  // [TP] implementing enumeration
+  // It returns the SMT expressions to all binary parenthesizations that preservs the order.
   std::vector<smt::Expr> enumerateAddTrees(const std::vector<smt::Expr> &operands);
   smt::Expr mul(const smt::Expr &f1, const smt::Expr &f2);
   smt::Expr div(const smt::Expr &f1, const smt::Expr &f2);
   // If elems != nullopt, a must be
   //    lambda i, ite(i=0, elems[0], ite(i = 1, elems[1], ...))
-  // [Tp] Adding the outTrees parameter so them we can export the trees
+  // [Tp] Adding the optional outTrees parameter so then we can export the trees
   smt::Expr sum(const smt::Expr &a, const smt::Expr &n,
       std::optional<std::vector<smt::Expr>> &&elems = std::nullopt,
       std::optional<smt::Expr> &&initValue = std::nullopt,

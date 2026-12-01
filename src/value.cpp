@@ -847,6 +847,7 @@ Expr Tensor::dot(const Tensor &t2, optional<Expr> &&initValue) const {
 }
 
 // [Tp] adding the outTrees paramenter and passing it to the Float Flow
+// that is: for FP reductions, it fowards the optinoal output vector used to collect alternative association trees.
 Expr Tensor::sum(Expr &&initVal, vector<Expr> *outTrees) const {
   return elemType.isa<mlir::FloatType>() ?
     aop::getFpEncoding(elemType).sum(arr, get1DSize(), nullopt, std::move(initVal), outTrees) :

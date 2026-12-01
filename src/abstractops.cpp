@@ -996,6 +996,12 @@ Expr AbsFpEncoding::multisetSum(const Expr &a, const Expr &n) {
 }
 
 // [Tp] enumerateAddTrees
+// This function takes an ordered sequency of operands represented by SMT expressions
+// than it enumerates all the possible binary parenthesizations while preserves the operands order
+// uses recursion to divide the sequency in right and left parts
+// returns the SMT expressions of the generated trees
+// ps: note that it supports only three or four operands in the actual implementation
+// TODO: improve this number in the future.
 vector<Expr> AbsFpEncoding::enumerateAddTrees(const vector<Expr> &operands) {
     // Initial prototype: only 3 or 4 operands
     if (operands.size() < 3 || operands.size() > 4)
@@ -1032,7 +1038,10 @@ vector<Expr> AbsFpEncoding::enumerateAddTrees(const vector<Expr> &operands) {
     return enumerate(0, operands.size() - 1);
 }
 
-// [Tp] Adding the outTrees parameter so then we can export the trees
+// [Tp] This function still calculates the original MLIR-TV reduction
+// Moreover, it was added an additional optional parameter, that is outTrees.
+// This new parameter allows the function to return the alternative associations expressions.
+// This expressions are used later by the alternative SMT querys.
 Expr AbsFpEncoding::sum(const Expr &a, const Expr &n,
     optional<vector<smt::Expr>> &&elems,
     optional<smt::Expr> &&initValue,
@@ -1076,7 +1085,7 @@ Expr AbsFpEncoding::sum(const Expr &a, const Expr &n,
       sumExpr = lambdaSum(arr, size);
     } else {
       verbose("fpSum") << "Sum of an array unrolled to fp_add.\n";
-      // [Tp] Temp test: enumerate three-operand FP additions.
+      // [Tp] enumerate three-operand FP additions
       if (length && (*length == 3 || *length == 4) && useIEEE754Encoding && outTrees != nullptr) {
         vector<Expr> operands;
 

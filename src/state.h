@@ -68,7 +68,8 @@ public:
   std::stack<LinalgGenericScope> linalgGenericScopes;
   // Return value tuples
   std::vector<ValueTy> retValues;
-  // [Tp] Trying Fp reduction association trees.
+  // [Tp] This vector holds the SMT expressions for the alternative trees generated to give vcgen access to these trees.
+  // It does not change the symbolic result of the original reduction.
   std::vector<smt::Expr> fpReductionTrees;
 
   bool hasQuantifier;
