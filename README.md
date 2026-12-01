@@ -67,10 +67,14 @@ cmake -S . -B build -G Ninja \
 cmake --build build -j4
 ```
 
-## Runing experiments
+## Running Experiments
 
-To run the project and the experiments created by this work, simply enter this mlir-tv fork repository home and run the command:
+To run the project and the experiments created by this work, simply enter this mlir-tv fork repository root directory and run the command:
 ```
 ./scripts/run-experiments.sh
 ```
-The script generates the results in results/experiments.csv and the logs in results/logs/. Please note that if you ran the scripts the actual results that the report was based will be replaced.
+The script generates the results in results/experiments.csv and the logs in results/logs/. Please note that running the script will overwrite the actual results that the report was based will be replaced.
+
+
+## Benchmark
+The benchmark for this work was the set of hand-written MLIR test-cases written to evaluate the bounded floating-point reassociation extension that this artifact brings. All the tests created for this work are placed in tests/associativity/ and each experiment compares a source and a target program. The exact source-target pairs used in evaluation are specified in scripts/run-experiments.sh\\
