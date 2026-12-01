@@ -1,11 +1,11 @@
 # Bounded SMT Enumeration of Floating-Point Reduction Associations in MLIR-TV
 
-This is the artifact of the work:\\
+This is the artifact of the work:
 "Bounded SMT Enumeration of Floating-Point Reduction Associations in MLIR-TV"
 by Mateus Faria Zaparoli Monteiro.
-It was made for the DCC831: Theory and Practice of SMT Solvers class\\
+It was made for the DCC831: Theory and Practice of SMT Solvers class
 by the professor Haniel Barbosa, Computer Science Department, UFMG.
-\\
+
 This work was done on top of [MLIR-TV](https://github.com/aqjune/mlir-tv) repository.
 
 ## Requirements
@@ -40,14 +40,14 @@ cmake -S llvm -B build -G Ninja \
   -DCMAKE_C_COMPILER=/usr/bin/cc \
   -DCMAKE_CXX_COMPILER=/usr/bin/c++
 ```
-\\
+
 And:
-\\
+
 ```
 cmake --build build -j4
 cmake --install build
 ```
-\\
+
 ## Building MLIR-TV
 After building LLVM/MLIR you will need to enter the root directory of this artifact repository to build MLIR-TV
 
@@ -77,4 +77,4 @@ The script generates the results in results/experiments.csv and the logs in resu
 
 
 ## Benchmark
-The benchmark for this work was the set of hand-written MLIR test-cases written to evaluate the bounded floating-point reassociation extension that this artifact brings. All the tests created for this work are placed in tests/associativity/ and each experiment compares a source and a target program. The exact source-target pairs used in evaluation are specified in scripts/run-experiments.sh\\
+The benchmark for this work was the set of hand-written MLIR test-cases written to evaluate the bounded floating-point reassociation extension that this artifact brings. All the tests created for this work are placed in tests/associativity/ and each experiment compares a source and a target program. The exact source-target pairs used in evaluation are specified in scripts/run-experiments.sh.
