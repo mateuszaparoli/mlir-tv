@@ -1,78 +1,76 @@
-# MLIR-TV project
+# Bounded SMT Enumeration of Floating-Point Reduction Associations in MLIR-TV
 
-MLIR-TV is an SMT-based translation validation framework for MLIR.
-This project is inspired by [Alive2](https://github.com/aliveToolkit/alive2), an SMT-based bounded translation validation framework for LLVM IR.
-MLIR-TV focuses on supporting dialects that are tailored for compiling machine learning applications.
+This is the artifact of the work:\\
+"Bounded SMT Enumeration of Floating-Point Reduction Associations in MLIR-TV"
+by Mateus Faria Zaparoli Monteiro.
+It was made for the DCC831: Theory and Practice of SMT Solvers class\\
+by the professor Haniel Barbosa, Computer Science Department, UFMG.
+\\
+This work was done on top of [MLIR-TV](https://github.com/aqjune/mlir-tv) repository.
 
-This project is published at CAV'22 ([link](https://link.springer.com/chapter/10.1007/978-3-031-13188-2_19)).
+## Requirements
 
-## How to build MLIR-TV
+- Fedora 44 (test environment)
+- LLVM/MLIR commit 7eb326441356f9e9aafa6d9f982c3c19ac6cad22
+- Z3 4.16.0 including development libs
+- CMake 4.3.0, Ninja 1.13.2 and a C++ compiler.
+- cvc5 is not required to reproduce the report results.
 
-Prerequisites: [CMake](https://cmake.org/download/)(>=3.13),
-[MLIR](https://github.com/llvm/llvm-project),
-[Python3](https://www.python.org/downloads/),  
-Solvers (at least one of them must be used):
-[z3-4.8.13](https://github.com/Z3Prover/z3/releases/tag/z3-4.8.13) ,
-[cvc5-1.2.0](https://github.com/cvc5/cvc5/releases/tag/cvc5-1.2.0)
+## Building LLVM/MLIR
 
-Optional prerequisites: [Ninja](https://ninja-build.org/)  
+To build the project you will need first to build the [llvm-project](https://github.com/llvm/llvm-project)
+```
+git clone https://github.com/llvm/llvm-project.git
+cd llvm-project
+git checkout 7eb326441356f9e9aafa6d9f982c3c19ac6cad22
+``` 
 
-### Building dependencies
+Then, to build the project, run:
+Note: the llvm-project is a really big project and can take a few hours to build.
+```
+cmake -S llvm -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$HOME/llvm-install" \
+  -DLLVM_ENABLE_PROJECTS=mlir \
+  -DLLVM_TARGETS_TO_BUILD=X86 \
+  -DLLVM_ENABLE_ASSERTIONS=ON \
+  -DLLVM_ENABLE_EH=OFF \
+  -DLLVM_ENABLE_RTTI=OFF \
+  -DBUILD_SHARED_LIBS=OFF \
+  -DCMAKE_C_COMPILER=/usr/bin/cc \
+  -DCMAKE_CXX_COMPILER=/usr/bin/c++
+```
+\\
+And:
+\\
+```
+cmake --build build -j4
+cmake --install build
+```
+\\
+## Building MLIR-TV
+After building LLVM/MLIR you will need to enter the root directory of this artifact repository to build MLIR-TV
 
-You will need to build & install MLIR.
-Please follow LLVM's [Getting Started](https://llvm.org/docs/GettingStarted.html#getting-the-source-code-and-building-llvm), and run `cmake --build . --target install`.
-If you already have your MLIR built but found that you are not sudo priviledge that is to install, you can update the `CMAKE_INSTALL_PREFIX` variable via
-`cmake -DCMAKE_INSTALL_PREFIX=<your local path> ../llvm` and run the install command.
+```
+cd /path/to/modified/mlir-tv
 
-<b>Z3.</b>
-Please [build Z3 using CMake](https://github.com/Z3Prover/z3/blob/master/README-CMake.md) and install it to
-somewhere designated by `CMAKE_INSTALL_PREFIX`.
+export MLIR_ROOT="$HOME/llvm-install"
 
-<b>cvc5.</b>
-Download the binary release (shared libs) and extract the compressed files.
+cmake -S . -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DUSE_Z3=ON \
+  -DUSE_cvc5=OFF \
+  -DMLIR_ROOT="$MLIR_ROOT" \
+  -DLLVM_DIR="$MLIR_ROOT/lib/cmake/llvm" \
+  -DMLIR_DIR="$MLIR_ROOT/lib/cmake/mlir"
 
-### Building MLIR-TV
-
-```bash
-cmake -Bbuild \
-      # We recommend to use Ninja if you have it on your system
-      [-GNinja] \
-      # At least one of USE_Z3 and USE_cvc5 should be set to ON. Build will fail otherwise.
-      [-DUSE_Z3=ON|OFF] \
-      [-DUSE_cvc5=ON|OFF] \
-      # Use <dep>_ROOT variables when CMake fails to locate dependencies on its own
-      [-DMLIR_ROOT=/mlir/installation/path] \
-      [-DZ3_ROOT=/z3/installation/path] \
-      [-Dcvc5_ROOT=/cvc5/installation/path] \
-      # Set -USE_LIBC to ON iff the MLIR (and cvc5) is linked with libc++
-      [-DUSE_LIBC=ON|OFF] \
-      [-DCMAKE_BUILD_TYPE=Debug|Release]
-# You may omit -j if you're using Ninja
-cmake --build build --target mlir-tv -j
+cmake --build build -j4
 ```
 
-## How to run MLIR-TV
+## Runing experiments
 
-MLIR-TV takes two .mlir files that contain MLIR functions of identical signatures.
-Run the built `mlir-tv` executable as following:
-```bash
-mlir-tv <.mlir before opt> <.mlir after opt>
-# ex: ./build/mlir-tv \
-#        tests/opts/conv2d-to-img2col/nhwc_filter.src.mlir \
-#        tests/opts/conv2d-to-img2col/nhwc_filter.tgt.mlir -smt-to=5000
+To run the project and the experiments created by this work, simply enter this mlir-tv fork repository home and run the command:
 ```
-
-## How to test MLIR-TV
-
-```bash
-cd build
-# A detailed log will be written to build/Testing/Temporary/LastTest.log
-# If you want detailed output on the terminal, please add -V
-ctest -R Litmus # Test litmus only
-ctest -R Opts # Test IR transformation passes
-ctest -R Long # Testcases that take a lot of time
+./scripts/run-experiments.sh
 ```
-
-## Contributions
-
-We appreciate any kind of contributions to this project!
+The script generates the results in results/experiments.csv and the logs in results/logs/. Please note that if you ran the scripts the actual results that the report was based will be replaced.
